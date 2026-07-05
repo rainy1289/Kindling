@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>休恋逝水</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600&family=ZCOOL+XiaoWei&family=Ma+Shan+Zheng&family=ZCOOL+QingKe+HuangYou&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC',serif}
+#bg-layer{position:fixed;top:0;left:0;right:0;bottom:0;background:#f5f0e8;background-size:cover;background-position:center;z-index:-1}
+#sidebar-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.15);z-index:3000}
+#sidebar-overlay.show{display:block}
+#sidebar{position:fixed;top:0;right:-320px;width:300px;height:100%;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);z-index:3001;transition:right .3s;padding:40px 24px 60px;overflow-y:auto;box-shadow:-4px 0 20px rgba(0,0,0,.05)}
+#sidebar.open{right:0}
+#sidebar h3{font-size:13px;font-weight:600;color:#8a7a6a;margin:20px 0 10px}
+#sidebar h3:first-child{margin-top:0}
+.setting-row{margin-bottom:10px}
+.setting-row label{display:block;font-size:11px;color:#b0a090;margin-bottom:4px}
+.setting-row input[type="text"],.setting-row input[type="url"],.setting-row select{width:100%;border:1px solid #ece7e0;border-radius:8px;padding:8px 12px;font-size:12px;font-family:inherit;color:#4a4a4a;background:#fdfcfa;outline:none}
+.setting-row input:focus,.setting-row select:focus{border-color:#e0c0c8}
+.setting-row input[type="file"]{font-size:11px;color:#999}
+.icon-picker{display:flex;flex-wrap:wrap;gap:6px}
+.icon-option{width:34px;height:34px;border-radius:8px;border:2px solid transparent;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;background:#f9f6f2;overflow:hidden}
+.icon-option:hover{border-color:#e0c0c8}
+.icon-option.selected{border-color:#f5c6d0;background:#fef0f3}
+.icon-option img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.or-divider{font-size:10px;color:#ccc;text-align:center;margin:6px 0}
+.preview-circle{width:36px;height:36px;border-radius:50%;background:#f0e8dc;display:flex;align-items:center;justify-content:center;font-size:16px;overflow:hidden;border:2px solid #f0ebe4;margin-bottom:8px}
+.preview-circle img{width:100%;height:100%;object-fit:cover}
+.font-preview{margin-top:8px;padding:8px 12px;background:#f9f6f2;border-radius:8px;font-size:13px;color:#666}
+.small-btn{font-size:11px;padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit;border:1px solid #ece7e0;background:#fdfcfa;color:#999}
+.small-btn:hover{border-color:#e0c0c8}
+.small-btn.primary{background:#f5c6d0;color:#5a4040;border-color:#f5c6d0}
+#sidebar-close{position:absolute;top:16px;right:16px;background:none;border:none;font-size:18px;color:#ccc;cursor:pointer}
+#shelf-page{min-height:100vh;padding:50px 20px 100px}
+#shelf-page header{text-align:center;padding-bottom:36px}
+#page-title{font-size:18px;font-weight:300;color:#b89a8a;letter-spacing:4px}
+#app-grid{max-width:400px;margin:0 auto;display:grid;grid-template-columns:repeat(4,72px);gap:24px 20px;justify-content:center}
+.app-icon{width:72px;text-align:center;cursor:pointer;transition:transform .2s;position:relative}
+.app-icon:hover{transform:scale(1.05)}
+.app-icon.shaking{animation:shake .3s infinite alternate}
+@keyframes shake{0%{transform:rotate(-1.5deg)}100%{transform:rotate(1.5deg)}}
+.app-icon-img{width:56px;height:56px;border-radius:14px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 3px 10px rgba(0,0,0,.08);overflow:hidden}
+.app-icon-img img{width:100%;height:100%;object-fit:cover}
+.app-color-0 .app-icon-img{background:linear-gradient(135deg,#fff3c4,#f0d9a0)}
+.app-color-1 .app-icon-img{background:linear-gradient(135deg,#fde2e8,#f5b8c8)}
+.app-color-2 .app-icon-img{background:linear-gradient(135deg,#dbeafe,#a8c4e8)}
+.app-color-3 .app-icon-img{background:linear-gradient(135deg,#d1fae5,#a0d8a0)}
+.app-color-4 .app-icon-img{background:linear-gradient(135deg,#ede9fe,#c8b0e8)}
+.app-color-5 .app-icon-img{background:linear-gradient(135deg,#fee2c8,#e8cca0)}
+.app-icon.archived .app-icon-img{opacity:.4}
+.app-icon-label{font-size:10.5px;color:#7a6a5a;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.app-icon-delete{display:none;position:absolute;top:-6px;left:-2px;width:20px;height:20px;border-radius:50%;background:#e06060;color:#fff;font-size:12px;line-height:20px;text-align:center;cursor:pointer}
+.app-icon.shaking .app-icon-delete{display:block}
+#thread-page{display:none;min-height:100vh}
+#thread-banner{padding:50px 24px 28px;text-align:center;background:rgba(255,255,255,.5);backdrop-filter:blur(6px);border-bottom:1px solid rgba(0,0,0,.04)}
+#thread-banner h2{font-size:22px;font-weight:600;color:#4a4a4a;margin-bottom:6px}
+#thread-banner .banner-meta{font-size:11.5px;color:#c0b0a0}
+#op-section{max-width:520px;margin:0 auto;padding:20px 20px 120px}
+.post-card{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid rgba(0,0,0,.04)}
+.post-card:last-child{border-bottom:none}
+.post-avatar{width:36px;height:36px;border-radius:50%;background:#f0e8dc;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;overflow:hidden}
+.post-avatar img{width:100%;height:100%;object-fit:cover}
+.post-body{flex:1;min-width:0}
+.post-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.post-name{font-size:13px;font-weight:600;color:#5a5a5a}
+.post-label{font-size:9.5px;color:#e0a8b0;background:#fef0f3;padding:1px 6px;border-radius:6px}
+.post-time{font-size:11px;color:#ccc;margin-left:auto}
+.post-content{font-size:14px;line-height:1.9;color:#4a4a4a;white-space:pre-wrap;cursor:pointer;padding:2px 0;border-radius:6px}
+.post-content:hover{background:rgba(0,0,0,.02)}
+.post-floor{font-size:10px;color:#d8c8c0}
+.post-actions{display:flex;align-items:center;gap:12px;margin-top:8px}
+.post-action-btn{font-size:10.5px;color:#e0d0d0;cursor:pointer;opacity:0;transition:opacity .2s}
+.post-card:hover .post-action-btn{opacity:1}
+.post-action-btn:hover{color:#c09090}
+.post-action-btn.delete:hover{color:#e08080}
+.post-content-edit{width:100%;border:1px solid #e0c0c8;border-radius:8px;padding:8px 12px;font-size:14px;font-family:inherit;line-height:1.9;color:#4a4a4a;background:#fffef9;outline:none;resize:vertical;min-height:60px}
+.edit-actions{display:flex;gap:8px;margin-top:6px}
+.edit-actions button{font-size:11px;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-family:inherit}
+.edit-actions .save-btn{background:#f5c6d0;color:#5a4040}
+.edit-actions .cancel-btn{background:#f0ece4;color:#999}
+#input-area{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);padding:12px 20px;padding-bottom:calc(12px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.04);display:none;z-index:100}
+#input-area-inner{max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+#comment-input{flex:1;border:1px solid #ece7e0;border-radius:12px;padding:10px 14px;font-size:13.5px;font-family:inherit;line-height:1.7;resize:none;outline:none;max-height:120px;min-height:40px;color:#4a4a4a;background:#fdfcfa}
+#comment-input:focus{border-color:#e0c0c8}
+#comment-input::placeholder{color:#d0c8c0}
+#send-btn{width:36px;height:36px;border-radius:50%;border:none;background:#f5c6d0;color:#fff;font-size:14px;cursor:pointer;flex-shrink:0}
+#send-btn:hover{background:#f0a8b8}
+#add-btn{position:fixed;bottom:28px;right:28px;width:48px;height:48px;border-radius:50%;border:none;background:#f5c6d0;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 3px 12px rgba(245,198,208,.4);z-index:100}
+#add-btn:hover{transform:scale(1.05);background:#f0a8b8}
+#settings-btn{position:fixed;top:20px;right:20px;background:none;border:none;font-size:18px;color:#c0b0a0;cursor:pointer;z-index:100}
+#back-btn{position:fixed;top:20px;left:20px;font-size:13px;color:#c9a0a0;cursor:pointer;z-index:100;display:none;background:none;border:none;font-family:inherit}
+#archive-btn{position:fixed;top:20px;right:20px;font-size:11.5px;color:#ccc;cursor:pointer;z-index:100;display:none;background:none;border:none;font-family:inherit}
+#archive-btn:hover{color:#e0a0a0}
+#thread-settings-btn{position:fixed;top:46px;right:20px;font-size:11px;color:#ccc;cursor:pointer;z-index:100;display:none;background:none;border:none;font-family:inherit}
+#thread-settings-btn:hover{color:#e0a0a0}
+#modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.15);backdrop-filter:blur(3px);z-index:2000;align-items:center;justify-content:center}
+#modal-overlay.show{display:flex}
+#modal{background:#fffef9;border-radius:16px;padding:28px;width:360px;max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.08)}
+#modal h3{font-size:15px;font-weight:600;color:#5a5a5a;margin-bottom:18px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11px;color:#bbb;margin-bottom:5px}
+.form-group input,.form-group textarea{width:100%;border:1px solid #ece7e0;border-radius:10px;padding:10px 14px;font-size:13px;font-family:inherit;color:#4a4a4a;background:#fdfcfa;outline:none}
+.form-group textarea{resize:vertical;min-height:80px;line-height:1.8}
+.form-group input:focus,.form-group textarea:focus{border-color:#e0c0c8}
+.form-group input::placeholder,.form-group textarea::placeholder{color:#d5cec6}
+.modal-actions{display:flex;gap:10px;margin-top:20px}
+.btn{flex:1;padding:10px;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-family:inherit}
+.btn-primary{background:#f5c6d0;color:#5a4040}
+.btn-primary:hover{background:#f0a8b8}
+.btn-secondary{background:#f0ece4;color:#999}
+.empty-state{text-align:center;padding:60px 20px;color:#d0c8c0;font-size:13px;line-height:2}
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div id="sidebar-overlay"></div>
+<div id="sidebar">
+<button id="sidebar-close">×</button>
+<h3>页面标题</h3>
+<div class="setting-row"><input type="text" id="set-title" placeholder="我的树洞"></div>
+<h3>用户名</h3>
+<div class="setting-row"><input type="text" id="set-username" placeholder="我"></div>
+<h3>头像</h3>
+<div class="setting-row">
+<div class="preview-circle" id="avatar-preview"></div>
+<label>emoji</label>
+<div class="icon-picker" id="avatar-picker"></div>
+<div class="or-divider">或贴图片链接</div>
+<input type="url" id="avatar-url" placeholder="https://...">
+<div class="or-divider">或上传</div>
+<input type="file" id="avatar-upload" accept="image/*">
+</div>
+<h3>文件夹图标</h3>
+<div class="setting-row">
+<label>emoji</label>
+<div class="icon-picker" id="folder-icon-picker"></div>
+<div class="or-divider">或贴图片链接</div>
+<input type="url" id="folder-url" placeholder="https://...">
+<div class="or-divider">或上传</div>
+<input type="file" id="folder-upload" accept="image/*">
+</div>
+<h3>字体</h3>
+<div class="setting-row">
+<select id="set-font-select">
+<option value="noto">宋体</option>
+<option value="hei">黑体</option>
+<option value="kai">楷体</option>
+<option value="xiaowei">小薇体</option>
+<option value="mashanzheng">手写楷体</option>
+<option value="qingke">青科黄油体</option>
+<option value="custom">自定义链接</option>
+</select>
+</div>
+<div id="custom-font-area" style="display:none">
+<div class="setting-row"><label>字体文件链接（.ttf/.woff2）</label><input type="url" id="set-font-url" placeholder="https://xxxx.ttf"></div>
+<div class="setting-row"><label>给它起个名字</label><input type="text" id="set-font-name" placeholder="随便叫什么"></div>
+<div class="setting-row"><button class="small-btn primary" id="load-font-btn">加载字体</button><span id="font-load-status" style="font-size:10px;color:#999;margin-left:8px"></span></div>
+</div>
+<div class="font-preview" id="font-preview-text">字体预览：人生天地间，忽如远行客</div>
+<div class="setting-row" style="margin-top:8px"><button class="small-btn" id="font-reset-btn">重置为默认</button></div>
+<h3>主页背景</h3>
+<div class="setting-row">
+<label>图片链接（推荐图床）</label>
+<input type="url" id="home-bg-url" placeholder="https://...">
+<div class="or-divider">或上传</div>
+<input type="file" id="home-bg-upload" accept="image/*">
+<div class="or-divider">或选纯色</div>
+<div class="icon-picker" id="home-bg-picker"></div>
+</div>
+</div>
+
+<div id="shelf-page">
+<header><div id="page-title">我的树洞</div></header>
+<div id="app-grid"></div>
+</div>
+
+<div id="thread-page">
+<div id="thread-banner"><h2 id="thread-title-display"></h2><div class="banner-meta" id="thread-meta-display"></div></div>
+<div id="op-section"></div>
+</div>
+
+<div id="input-area"><div id="input-area-inner">
+<textarea id="comment-input" placeholder="跟一条..." rows="1"></textarea>
+<button id="send-btn">↑</button>
+</div></div>
+
+<button id="add-btn">+</button>
+<button id="settings-btn">☰</button>
+<button id="back-btn">← 回去</button>
+<button id="archive-btn">存档</button>
+<button id="thread-settings-btn">背景</button>
+<div id="modal-overlay"><div id="modal"></div></div>
+
+<script>
+let data={books:[],settings:{title:'我的树洞',username:'我',avatar:'🍄',avatarImg:'',folderIcon:'📖',folderImg:'',homeBgColor:'#f5f0e8',homeBgImage:'',font:'noto',fontUrl:'',fontName:''}};
+let currentBook=null,longPressTimer=null,isShaking=false;
+const avatarEmojis=['🍄','🌙','🐱','🦊','🌸','🎀','☁️','🫧','🪴','🐚','🦋','✨'];
+const folderEmojis=['📖','📓','📕','📘','🗂️','💌','🎐','🫖','🕯️','🌿','🎨','💭'];
+const bgColors=['#f5f0e8','#fef0f3','#f0f4fe','#f0faf0','#faf0fe','#fef8f0','#2a2a3a','#1a2030'];
+const fontMap={noto:"'Noto Serif SC',serif",hei:"-apple-system,'Microsoft YaHei','PingFang SC',sans-serif",kai:"'KaiTi','STKaiti',serif",xiaowei:"'ZCOOL XiaoWei',serif",mashanzheng:"'Ma Shan Zheng',cursive",qingke:"'ZCOOL QingKe HuangYou',cursive"};
+
+function load(){const s=localStorage.getItem('tree-hole-v7');if(s)try{data=JSON.parse(s)}catch(e){}}
+function save(){localStorage.setItem('tree-hole-v7',JSON.stringify(data))}
+
+function applyFont(){
+  if(data.settings.font==='custom'&&data.settings.fontName&&data.settings.fontUrl){
+    const f=new FontFace(data.settings.fontName,`url(${data.settings.fontUrl})`);
+    f.load().then(loaded=>{document.fonts.add(loaded);document.body.style.fontFamily=`'${data.settings.fontName}',serif`;document.getElementById('font-preview-text').style.fontFamily=document.body.style.fontFamily}).catch(()=>{});
+  }else{
+    const family=fontMap[data.settings.font]||fontMap.noto;
+    document.body.style.fontFamily=family;
+    document.getElementById('font-preview-text').style.fontFamily=family;
+  }
+}
+function applyHomeBg(){const bg=document.getElementById('bg-layer');if(data.settings.homeBgImage){bg.style.backgroundImage=`url(${data.settings.homeBgImage})`;bg.style.backgroundColor='transparent'}else{bg.style.backgroundImage='none';bg.style.backgroundColor=data.settings.homeBgColor||'#f5f0e8'}}
+function applyThreadBg(){const bg=document.getElementById('bg-layer');if(currentBook&&currentBook.bgImage){bg.style.backgroundImage=`url(${currentBook.bgImage})`;bg.style.backgroundColor='transparent'}else if(currentBook&&currentBook.bgColor){bg.style.backgroundImage='none';bg.style.backgroundColor=currentBook.bgColor}else applyHomeBg()}
+function applySettings(){document.getElementById('page-title').textContent=data.settings.title||'我的树洞';applyFont();applyHomeBg()}
+function getAvatarHTML(){return data.settings.avatarImg?`<img src="${esc(data.settings.avatarImg)}">`:(data.settings.avatar||'🍄')}
+function getFolderIconHTML(){return data.settings.folderImg?`<img src="${esc(data.settings.folderImg)}">`:(data.settings.folderIcon||'📖')}
+
+function openSidebar(){
+  document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show');
+  document.getElementById('set-title').value=data.settings.title||'';
+  document.getElementById('set-username').value=data.settings.username||'我';
+  document.getElementById('avatar-url').value=data.settings.avatarImg&&!data.settings.avatarImg.startsWith('data:')?data.settings.avatarImg:'';
+  document.getElementById('folder-url').value=data.settings.folderImg&&!data.settings.folderImg.startsWith('data:')?data.settings.folderImg:'';
+  document.getElementById('set-font-select').value=data.settings.font||'noto';
+  document.getElementById('custom-font-area').style.display=data.settings.font==='custom'?'block':'none';
+  document.getElementById('set-font-url').value=data.settings.fontUrl||'';
+  document.getElementById('set-font-name').value=data.settings.fontName||'';
+  document.getElementById('font-load-status').textContent='';
+  document.getElementById('home-bg-url').value=data.settings.homeBgImage&&!data.settings.homeBgImage.startsWith('data:')?data.settings.homeBgImage:'';
+  renderPickers();
+}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
+document.getElementById('settings-btn').addEventListener('click',openSidebar);
+document.getElementById('sidebar-close').addEventListener('click',closeSidebar);
+document.getElementById('sidebar-overlay').addEventListener('click',closeSidebar);
+document.getElementById('set-title').addEventListener('input',e=>{data.settings.title=e.target.value;save();document.getElementById('page-title').textContent=data.settings.title||'我的树洞'});
+document.getElementById('set-username').addEventListener('input',e=>{data.settings.username=e.target.value;save();if(currentBook)renderPosts()});
+
+// 字体
+document.getElementById('set-font-select').addEventListener('change',e=>{data.settings.font=e.target.value;document.getElementById('custom-font-area').style.display=e.target.value==='custom'?'block':'none';if(e.target.value!=='custom'){save();applyFont()}});
+document.getElementById('load-font-btn').addEventListener('click',()=>{
+  const url=document.getElementById('set-font-url').value.trim();const name=document.getElementById('set-font-name').value.trim();
+  if(!url||!name){document.getElementById('font-load-status').textContent='链接和名字都要填';document.getElementById('font-load-status').style.color='#e08080';return}
+  document.getElementById('font-load-status').textContent='加载中...';document.getElementById('font-load-status').style.color='#999';
+  data.settings.fontUrl=url;data.settings.fontName=name;save();
+  const f=new FontFace(name,`url(${url})`);
+  f.load().then(loaded=>{document.fonts.add(loaded);document.body.style.fontFamily=`'${name}',serif`;document.getElementById('font-preview-text').style.fontFamily=document.body.style.fontFamily;document.getElementById('font-load-status').textContent='加载成功';document.getElementById('font-load-status').style.color='#6ab070'}).catch(()=>{document.getElementById('font-load-status').textContent='加载失败，检查链接';document.getElementById('font-load-status').style.color='#e08080'});
+});
+document.getElementById('font-reset-btn').addEventListener('click',()=>{data.settings.font='noto';data.settings.fontUrl='';data.settings.fontName='';document.getElementById('set-font-select').value='noto';document.getElementById('set-font-url').value='';document.getElementById('set-font-name').value='';document.getElementById('custom-font-area').style.display='none';document.getElementById('font-load-status').textContent='';save();applyFont()});
+
+function renderPickers(){
+  document.getElementById('avatar-preview').innerHTML=getAvatarHTML();
+  const ap=document.getElementById('avatar-picker');
+  ap.innerHTML=avatarEmojis.map(a=>`<div class="icon-option ${!data.settings.avatarImg&&data.settings.avatar===a?'selected':''}" data-v="${a}">${a}</div>`).join('');
+  ap.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{data.settings.avatar=el.dataset.v;data.settings.avatarImg='';document.getElementById('avatar-url').value='';save();renderPickers();if(currentBook)renderPosts()}));
+  const fp=document.getElementById('folder-icon-picker');
+  fp.innerHTML=folderEmojis.map(f=>`<div class="icon-option ${!data.settings.folderImg&&data.settings.folderIcon===f?'selected':''}" data-v="${f}">${f}</div>`).join('');
+  fp.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{data.settings.folderIcon=el.dataset.v;data.settings.folderImg='';document.getElementById('folder-url').value='';save();renderPickers();renderShelf()}));
+  const bp=document.getElementById('home-bg-picker');
+  bp.innerHTML=bgColors.map(c=>`<div class="icon-option ${!data.settings.homeBgImage&&data.settings.homeBgColor===c?'selected':''}" data-v="${c}" style="background:${c};border:1px solid #e0d8d0"></div>`).join('');
+  bp.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{data.settings.homeBgColor=el.dataset.v;data.settings.homeBgImage='';document.getElementById('home-bg-url').value='';save();applyHomeBg();renderPickers()}));
+}
+
+document.getElementById('avatar-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){data.settings.avatarImg=u;save();renderPickers();if(currentBook)renderPosts()}});
+document.getElementById('avatar-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{data.settings.avatarImg=ev.target.result;save();renderPickers();if(currentBook)renderPosts()};r.readAsDataURL(f)});
+document.getElementById('folder-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){data.settings.folderImg=u;save();renderPickers();renderShelf()}});
+document.getElementById('folder-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{data.settings.folderImg=ev.target.result;save();renderPickers();renderShelf()};r.readAsDataURL(f)});
+document.getElementById('home-bg-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){data.settings.homeBgImage=u;save();applyHomeBg();renderPickers()}});
+document.getElementById('home-bg-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{data.settings.homeBgImage=ev.target.result;save();applyHomeBg();renderPickers()};r.readAsDataURL(f)});
+
+// 主页
+function renderShelf(){
+  const grid=document.getElementById('app-grid');
+  if(!data.books.length){grid.innerHTML='<div class="empty-state" style="grid-column:1/-1">点右下角开始</div>';return}
+  const sorted=[...data.books.filter(b=>!b.archived),...data.books.filter(b=>b.archived)];
+  grid.innerHTML=sorted.map((book,i)=>{
+    const c=book.colorIdx!==undefined?book.colorIdx:i%6;
+    return `<div class="app-icon app-color-${c} ${book.archived?'archived':''} ${isShaking?'shaking':''}" data-id="${book.id}"><div class="app-icon-delete" data-id="${book.id}">×</div><div class="app-icon-img">${getFolderIconHTML()}</div><div class="app-icon-label">${esc(book.title)}</div></div>`;
+  }).join('');
+  grid.querySelectorAll('.app-icon').forEach(el=>{
+    const id=el.dataset.id;
+    el.addEventListener('click',e=>{if(isShaking||e.target.classList.contains('app-icon-delete'))return;openThread(id)});
+    el.addEventListener('mousedown',e=>{if(e.target.classList.contains('app-icon-delete'))return;longPressTimer=setTimeout(()=>{isShaking=true;renderShelf()},600)});
+    el.addEventListener('mouseup',()=>clearTimeout(longPressTimer));
+    el.addEventListener('mouseleave',()=>clearTimeout(longPressTimer));
+    el.addEventListener('touchstart',()=>{longPressTimer=setTimeout(()=>{isShaking=true;renderShelf()},600)},{passive:true});
+    el.addEventListener('touchend',()=>clearTimeout(longPressTimer));
+  });
+  grid.querySelectorAll('.app-icon-delete').forEach(el=>el.addEventListener('click',e=>{e.stopPropagation();if(confirm('删掉这个帖子？')){data.books=data.books.filter(b=>b.id!==el.dataset.id);save();renderShelf()}}));
+}
+document.addEventListener('click',e=>{if(isShaking&&!e.target.closest('.app-icon')&&!e.target.closest('#add-btn')){isShaking=false;renderShelf()}});
+
+// 内页
+function openThread(id){
+  currentBook=data.books.find(b=>b.id===id);if(!currentBook)return;
+  document.getElementById('shelf-page').style.display='none';
+  document.getElementById('add-btn').style.display='none';
+  document.getElementById('settings-btn').style.display='none';
+  document.getElementById('thread-page').style.display='block';
+  document.getElementById('back-btn').style.display='block';
+  document.getElementById('archive-btn').style.display='block';
+  document.getElementById('thread-settings-btn').style.display='block';
+  document.getElementById('archive-btn').textContent=currentBook.archived?'取消存档':'存档';
+  if(!currentBook.archived)document.getElementById('input-area').style.display='block';
+  document.getElementById('thread-title-display').textContent=currentBook.title;
+  document.getElementById('thread-meta-display').textContent=formatFull(currentBook.created)+(currentBook.replies&&currentBook.replies.length?` · ${currentBook.replies.length}条回复`:'');
+  applyThreadBg();renderPosts();window.scrollTo(0,0);
+}
+
+function renderPosts(){
+  const section=document.getElementById('op-section');
+  const avatar=getAvatarHTML();const name=esc(data.settings.username||'我');
+  let html=`<div class="post-card"><div class="post-avatar">${avatar}</div><div class="post-body"><div class="post-header"><span class="post-name">${name}</span><span class="post-label">楼主</span><span class="post-time">${formatFull(currentBook.created)}</span></div><div class="post-content" data-type="op">${currentBook.opContent?esc(currentBook.opContent):'<span style="color:#ccc">（开了个帖）</span>'}</div><div class="post-actions"><span class="post-action-btn edit" data-type="op">编辑</span></div></div></div>`;
+  if(currentBook.replies&&currentBook.replies.length){
+    currentBook.replies.forEach((r,i)=>{
+      html+=`<div class="post-card"><div class="post-avatar">${avatar}</div><div class="post-body"><div class="post-header"><span class="post-name">${name}</span><span class="post-time">${formatFull(r.time)}</span></div><div class="post-content" data-type="reply" data-idx="${i}">${esc(r.text)}</div><div class="post-actions"><span class="post-floor">#${i+1}</span><span class="post-action-btn edit" data-type="reply" data-idx="${i}">编辑</span><span class="post-action-btn delete" data-idx="${i}">删掉</span></div></div></div>`;
+    });
+  }
+  section.innerHTML=html;
+  section.querySelectorAll('.post-action-btn.edit').forEach(el=>el.addEventListener('click',()=>startEdit(el.dataset.type,el.dataset.idx!==undefined?parseInt(el.dataset.idx):null)));
+  section.querySelectorAll('.post-content').forEach(el=>el.addEventListener('click',()=>startEdit(el.dataset.type,el.dataset.idx!==undefined?parseInt(el.dataset.idx):null)));
+  section.querySelectorAll('.post-action-btn.delete').forEach(el=>el.addEventListener('click',()=>{currentBook.replies.splice(parseInt(el.dataset.idx),1);save();renderPosts();document.getElementById('thread-meta-display').textContent=formatFull(currentBook.created)+` · ${currentBook.replies.length}条回复`}));
+}
+
+function startEdit(type,idx){
+  let text=type==='op'?(currentBook.opContent||''):currentBook.replies[idx].text;
+  const sel=type==='op'?'.post-content[data-type="op"]':`.post-content[data-type="reply"][data-idx="${idx}"]`;
+  const el=document.querySelector(sel);if(!el)return;
+  const card=el.closest('.post-card');const act=card.querySelector('.post-actions');if(act)act.style.display='none';
+  el.outerHTML=`<textarea class="post-content-edit">${esc(text)}</textarea><div class="edit-actions"><button class="save-btn">保存</button><button class="cancel-btn">取消</button></div>`;
+  const ta=card.querySelector('.post-content-edit');ta.focus();ta.style.height=ta.scrollHeight+'px';
+  card.querySelector('.save-btn').addEventListener('click',()=>{const v=ta.value.trim();if(type==='op')currentBook.opContent=v;else currentBook.replies[idx].text=v;save();renderPosts()});
+  card.querySelector('.cancel-btn').addEventListener('click',()=>renderPosts());
+}
+
+// 帖子背景
+document.getElementById('thread-settings-btn').addEventListener('click',()=>{
+  const overlay=document.getElementById('modal-overlay');const modal=document.getElementById('modal');
+  modal.innerHTML=`<h3>这个帖子的背景</h3><div class="form-group"><label>图片链接（推荐图床）</label><input type="url" id="tbg-url" value="${esc(currentBook.bgImage||'')}"></div><div class="form-group"><label>或选纯色</label><div class="icon-picker" id="tbg-picker"></div></div><div class="form-group"><label style="margin-top:8px"><input type="checkbox" id="tbg-clear"> 清除，跟主页一样</label></div><div class="modal-actions"><button class="btn btn-secondary" onclick="document.getElementById('modal-overlay').classList.remove('show')">取消</button><button class="btn btn-primary" id="tbg-save">保存</button></div>`;
+  overlay.classList.add('show');
+  const picker=document.getElementById('tbg-picker');
+  picker.innerHTML=bgColors.map(c=>`<div class="icon-option ${currentBook.bgColor===c?'selected':''}" data-v="${c}" style="background:${c};border:1px solid #e0d8d0"></div>`).join('');
+  let chosen=currentBook.bgColor||'';
+  picker.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{chosen=el.dataset.v;picker.querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');document.getElementById('tbg-url').value=''}));
+  document.getElementById('tbg-save').addEventListener('click',()=>{
+    if(document.getElementById('tbg-clear').checked){currentBook.bgImage='';currentBook.bgColor=''}
+    else{const url=document.getElementById('tbg-url').value.trim();if(url){currentBook.bgImage=url;currentBook.bgColor=''}else if(chosen){currentBook.bgColor=chosen;currentBook.bgImage=''}}
+    save();applyThreadBg();overlay.classList.remove('show');
+  });
+});
+
+function goBack(){
+  currentBook=null;
+  document.getElementById('thread-page').style.display='none';
+  document.getElementById('back-btn').style.display='none';
+  document.getElementById('archive-btn').style.display='none';
+  document.getElementById('thread-settings-btn').style.display='none';
+  document.getElementById('input-area').style.display='none';
+  document.getElementById('shelf-page').style.display='block';
+  document.getElementById('add-btn').style.display='block';
+  document.getElementById('settings-btn').style.display='block';
+  applyHomeBg();renderShelf();window.scrollTo(0,0);
+}
+document.getElementById('back-btn').addEventListener('click',goBack);
+document.getElementById('archive-btn').addEventListener('click',()=>{if(!currentBook)return;currentBook.archived=!currentBook.archived;document.getElementById('archive-btn').textContent=currentBook.archived?'取消存档':'存档';document.getElementById('input-area').style.display=currentBook.archived?'none':'block';save()});
+
+// 发跟帖
+const commentInput=document.getElementById('comment-input');
+document.getElementById('send-btn').addEventListener('click',sendReply);
+commentInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendReply()}});
+commentInput.addEventListener('input',()=>{commentInput.style.height='auto';commentInput.style.height=Math.min(commentInput.scrollHeight,120)+'px'});
+function sendReply(){
+  const text=commentInput.value.trim();if(!text||!currentBook)return;
+  if(!currentBook.replies)currentBook.replies=[];
+  currentBook.replies.push({text,time:new Date().toISOString()});
+  save();commentInput.value='';commentInput.style.height='auto';renderPosts();
+  document.getElementById('thread-meta-display').textContent=formatFull(currentBook.created)+` · ${currentBook.replies.length}条回复`;
+  setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),50);
+}
+
+// 新建
+document.getElementById('add-btn').addEventListener('click',()=>{
+  const overlay=document.getElementById('modal-overlay');const modal=document.getElementById('modal');
+  modal.innerHTML=`<h3>开一个新帖</h3><div class="form-group"><label>标题</label><input type="text" id="f-title" placeholder="在读什么"></div><div class="form-group"><label>开头想说的（选填）</label><textarea id="f-content" placeholder="比如为什么开始读这本"></textarea></div><div class="modal-actions"><button class="btn btn-secondary" onclick="document.getElementById('modal-overlay').classList.remove('show')">算了</button><button class="btn btn-primary" id="create-btn">发帖</button></div>`;
+  overlay.classList.add('show');
+  setTimeout(()=>{document.getElementById('f-title').focus();document.getElementById('create-btn').addEventListener('click',createBook)},100);
+});
+function createBook(){
+  const title=document.getElementById('f-title').value.trim();if(!title)return;
+  const content=document.getElementById('f-content').value.trim();
+  data.books.unshift({id:'b_'+Date.now(),title,opContent:content||'',created:new Date().toISOString(),replies:[],archived:false,colorIdx:Math.floor(Math.random()*6),bgImage:'',bgColor:''});
+  save();document.getElementById('modal-overlay').classList.remove('show');openThread(data.books[0].id);
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.getElementById('modal-overlay').classList.contains('show')){const btn=document.getElementById('create-btn');if(btn&&document.activeElement.tagName!=='TEXTAREA')btn.click()}
+  if(e.key==='Escape'){document.getElementById('modal-overlay').classList.remove('show');closeSidebar()}
+});
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('show')});
+
+function esc(str){const d=document.createElement('div');d.textContent=str;return d.innerHTML}
+function formatFull(iso){const d=new Date(iso);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+
+load();applySettings();renderShelf();
+</script>
+</body>
+</html>
