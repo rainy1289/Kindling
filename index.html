@@ -32,6 +32,8 @@ body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC
 .small-btn{font-size:11px;padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit;border:1px solid #ece7e0;background:#fdfcfa;color:#999}
 .small-btn:hover{border-color:#e0c0c8}
 .small-btn.primary{background:#f5c6d0;color:#5a4040;border-color:#f5c6d0}
+.small-btn.danger{background:#fff0f0;color:#d06060;border-color:#f0d0d0}
+.backup-row{display:flex;gap:8px;margin-top:6px}
 #sidebar-close{position:absolute;top:16px;right:16px;background:none;border:none;font-size:18px;color:#ccc;cursor:pointer}
 #shelf-page{min-height:100vh;padding:50px 20px 100px}
 #shelf-page header{text-align:center;padding-bottom:36px}
@@ -111,6 +113,7 @@ body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC
 .btn-primary:hover{background:#f0a8b8}
 .btn-secondary{background:#f0ece4;color:#999}
 .empty-state{text-align:center;padding:60px 20px;color:#d0c8c0;font-size:13px;line-height:2}
+.storage-info{font-size:10px;color:#ccc;margin-top:4px}
 </style>
 </head>
 <body>
@@ -132,9 +135,10 @@ body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC
 <div class="or-divider">或上传</div>
 <input type="file" id="avatar-upload" accept="image/*">
 </div>
-<h3>文件夹图标</h3>
+<h3>默认文件夹图标</h3>
 <div class="setting-row">
-<label>emoji</label>
+<label>新建帖子时的默认图标（每个帖子可单独改）</label>
+<label style="margin-top:6px">emoji</label>
 <div class="icon-picker" id="folder-icon-picker"></div>
 <div class="or-divider">或贴图片链接</div>
 <input type="url" id="folder-url" placeholder="https://...">
@@ -169,6 +173,15 @@ body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC
 <div class="or-divider">或选纯色</div>
 <div class="icon-picker" id="home-bg-picker"></div>
 </div>
+<h3>数据备份</h3>
+<div class="setting-row">
+<div class="backup-row">
+<button class="small-btn primary" id="export-btn">导出备份</button>
+<button class="small-btn" id="import-btn">导入备份</button>
+</div>
+<input type="file" id="import-file" accept=".json" style="display:none">
+<div class="storage-info" id="storage-info"></div>
+</div>
 </div>
 
 <div id="shelf-page">
@@ -190,19 +203,76 @@ body{color:#4a4a4a;min-height:100vh;overflow-x:hidden;font-family:'Noto Serif SC
 <button id="settings-btn">☰</button>
 <button id="back-btn">← 回去</button>
 <button id="archive-btn">存档</button>
-<button id="thread-settings-btn">背景</button>
+<button id="thread-settings-btn">设置</button>
 <div id="modal-overlay"><div id="modal"></div></div>
 
 <script>
+const DB_NAME='tree-hole-db';
+const DB_VERSION=1;
+const STORE_NAME='main';
+let db=null;
+
 let data={books:[],settings:{title:'我的树洞',username:'我',avatar:'🍄',avatarImg:'',folderIcon:'📖',folderImg:'',homeBgColor:'#f5f0e8',homeBgImage:'',font:'noto',fontUrl:'',fontName:''}};
 let currentBook=null,longPressTimer=null,isShaking=false;
 const avatarEmojis=['🍄','🌙','🐱','🦊','🌸','🎀','☁️','🫧','🪴','🐚','🦋','✨'];
-const folderEmojis=['📖','📓','📕','📘','🗂️','💌','🎐','🫖','🕯️','🌿','🎨','💭'];
+const folderEmojis=['📖','📓','📕','📘','🗂️','💌','🎐','🫖','🕯️','🌿','🎨','💭','🌺','🍰','🐦','🌈'];
 const bgColors=['#f5f0e8','#fef0f3','#f0f4fe','#f0faf0','#faf0fe','#fef8f0','#2a2a3a','#1a2030'];
 const fontMap={noto:"'Noto Serif SC',serif",hei:"-apple-system,'Microsoft YaHei','PingFang SC',sans-serif",kai:"'KaiTi','STKaiti',serif",xiaowei:"'ZCOOL XiaoWei',serif",mashanzheng:"'Ma Shan Zheng',cursive",qingke:"'ZCOOL QingKe HuangYou',cursive"};
 
-function load(){const s=localStorage.getItem('tree-hole-v7');if(s)try{data=JSON.parse(s)}catch(e){}}
-function save(){localStorage.setItem('tree-hole-v7',JSON.stringify(data))}
+// IndexedDB 操作
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,DB_VERSION);
+    req.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains(STORE_NAME))db.createObjectStore(STORE_NAME)};
+    req.onsuccess=e=>{db=e.target.result;resolve(db)};
+    req.onerror=e=>reject(e);
+  });
+}
+function dbSave(){
+  return new Promise((resolve,reject)=>{
+    if(!db){resolve();return}
+    const tx=db.transaction(STORE_NAME,'readwrite');
+    tx.objectStore(STORE_NAME).put(data,'appData');
+    tx.oncomplete=()=>resolve();
+    tx.onerror=e=>reject(e);
+  });
+}
+function dbLoad(){
+  return new Promise((resolve,reject)=>{
+    if(!db){resolve(null);return}
+    const tx=db.transaction(STORE_NAME,'readonly');
+    const req=tx.objectStore(STORE_NAME).get('appData');
+    req.onsuccess=()=>resolve(req.result||null);
+    req.onerror=e=>reject(e);
+  });
+}
+
+// 兼容：从 localStorage 迁移到 IndexedDB
+function migrateFromLocalStorage(){
+  const old=localStorage.getItem('tree-hole-v7');
+  if(old){
+    try{
+      data=JSON.parse(old);
+      // 迁移每个 book 加上独立图标字段
+      data.books.forEach(b=>{
+        if(b.icon===undefined)b.icon=data.settings.folderIcon||'📖';
+        if(b.iconImg===undefined)b.iconImg=data.settings.folderImg||'';
+      });
+      dbSave().then(()=>{localStorage.removeItem('tree-hole-v7')});
+    }catch(e){}
+  }
+}
+
+function save(){dbSave().catch(()=>{})}
+
+function updateStorageInfo(){
+  const json=JSON.stringify(data);
+  const size=new Blob([json]).size;
+  const kb=(size/1024).toFixed(1);
+  const mb=(size/1024/1024).toFixed(2);
+  const el=document.getElementById('storage-info');
+  if(el)el.textContent=size>1048576?`当前数据：${mb} MB`:`当前数据：${kb} KB`;
+}
 
 function applyFont(){
   if(data.settings.font==='custom'&&data.settings.fontName&&data.settings.fontUrl){
@@ -218,7 +288,7 @@ function applyHomeBg(){const bg=document.getElementById('bg-layer');if(data.sett
 function applyThreadBg(){const bg=document.getElementById('bg-layer');if(currentBook&&currentBook.bgImage){bg.style.backgroundImage=`url(${currentBook.bgImage})`;bg.style.backgroundColor='transparent'}else if(currentBook&&currentBook.bgColor){bg.style.backgroundImage='none';bg.style.backgroundColor=currentBook.bgColor}else applyHomeBg()}
 function applySettings(){document.getElementById('page-title').textContent=data.settings.title||'我的树洞';applyFont();applyHomeBg()}
 function getAvatarHTML(){return data.settings.avatarImg?`<img src="${esc(data.settings.avatarImg)}">`:(data.settings.avatar||'🍄')}
-function getFolderIconHTML(){return data.settings.folderImg?`<img src="${esc(data.settings.folderImg)}">`:(data.settings.folderIcon||'📖')}
+function getBookIconHTML(book){return book.iconImg?`<img src="${esc(book.iconImg)}">`:(book.icon||data.settings.folderIcon||'📖')}
 
 function openSidebar(){
   document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show');
@@ -232,6 +302,7 @@ function openSidebar(){
   document.getElementById('set-font-name').value=data.settings.fontName||'';
   document.getElementById('font-load-status').textContent='';
   document.getElementById('home-bg-url').value=data.settings.homeBgImage&&!data.settings.homeBgImage.startsWith('data:')?data.settings.homeBgImage:'';
+  updateStorageInfo();
   renderPickers();
 }
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
@@ -273,6 +344,43 @@ document.getElementById('folder-upload').addEventListener('change',e=>{const f=e
 document.getElementById('home-bg-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){data.settings.homeBgImage=u;save();applyHomeBg();renderPickers()}});
 document.getElementById('home-bg-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{data.settings.homeBgImage=ev.target.result;save();applyHomeBg();renderPickers()};r.readAsDataURL(f)});
 
+// 导出备份
+document.getElementById('export-btn').addEventListener('click',()=>{
+  const json=JSON.stringify(data,null,2);
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  const now=new Date();
+  a.download=`树洞备份_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}.json`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+});
+
+// 导入备份
+document.getElementById('import-btn').addEventListener('click',()=>{document.getElementById('import-file').click()});
+document.getElementById('import-file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const imported=JSON.parse(ev.target.result);
+      if(!imported.settings||!Array.isArray(imported.books)){alert('文件格式不对');return}
+      if(!confirm(`确认导入？当前数据会被覆盖。\n备份中有 ${imported.books.length} 个帖子。`))return;
+      data=imported;
+      // 确保每个 book 有独立图标字段
+      data.books.forEach(b=>{
+        if(b.icon===undefined)b.icon=data.settings.folderIcon||'📖';
+        if(b.iconImg===undefined)b.iconImg='';
+      });
+      save();applySettings();renderShelf();
+      if(currentBook){currentBook=null;goBack()}
+      alert('导入成功');
+    }catch(err){alert('解析失败，确认是正确的备份文件')}
+  };
+  r.readAsText(f);
+  e.target.value='';
+});
+
 // 主页
 function renderShelf(){
   const grid=document.getElementById('app-grid');
@@ -280,7 +388,8 @@ function renderShelf(){
   const sorted=[...data.books.filter(b=>!b.archived),...data.books.filter(b=>b.archived)];
   grid.innerHTML=sorted.map((book,i)=>{
     const c=book.colorIdx!==undefined?book.colorIdx:i%6;
-    return `<div class="app-icon app-color-${c} ${book.archived?'archived':''} ${isShaking?'shaking':''}" data-id="${book.id}"><div class="app-icon-delete" data-id="${book.id}">×</div><div class="app-icon-img">${getFolderIconHTML()}</div><div class="app-icon-label">${esc(book.title)}</div></div>`;
+    const iconHTML=getBookIconHTML(book);
+    return `<div class="app-icon app-color-${c} ${book.archived?'archived':''} ${isShaking?'shaking':''}" data-id="${book.id}"><div class="app-icon-delete" data-id="${book.id}">×</div><div class="app-icon-img">${iconHTML}</div><div class="app-icon-label">${esc(book.title)}</div></div>`;
   }).join('');
   grid.querySelectorAll('.app-icon').forEach(el=>{
     const id=el.dataset.id;
@@ -338,18 +447,50 @@ function startEdit(type,idx){
   card.querySelector('.cancel-btn').addEventListener('click',()=>renderPosts());
 }
 
-// 帖子背景
+// 帖子设置（背景 + 独立图标）
 document.getElementById('thread-settings-btn').addEventListener('click',()=>{
   const overlay=document.getElementById('modal-overlay');const modal=document.getElementById('modal');
-  modal.innerHTML=`<h3>这个帖子的背景</h3><div class="form-group"><label>图片链接（推荐图床）</label><input type="url" id="tbg-url" value="${esc(currentBook.bgImage||'')}"></div><div class="form-group"><label>或选纯色</label><div class="icon-picker" id="tbg-picker"></div></div><div class="form-group"><label style="margin-top:8px"><input type="checkbox" id="tbg-clear"> 清除，跟主页一样</label></div><div class="modal-actions"><button class="btn btn-secondary" onclick="document.getElementById('modal-overlay').classList.remove('show')">取消</button><button class="btn btn-primary" id="tbg-save">保存</button></div>`;
+  const iconEmojis=folderEmojis.map(f=>`<div class="icon-option ${!currentBook.iconImg&&currentBook.icon===f?'selected':''}" data-v="${f}">${f}</div>`).join('');
+  modal.innerHTML=`<h3>帖子设置</h3>
+<div class="form-group"><label>这个帖子的图标</label>
+<div class="icon-picker" id="book-icon-picker">${iconEmojis}</div>
+<div class="or-divider">或贴图片链接</div>
+<input type="url" id="book-icon-url" value="${esc(currentBook.iconImg&&!currentBook.iconImg.startsWith('data:')?currentBook.iconImg:'')}">
+<div class="or-divider">或上传</div>
+<input type="file" id="book-icon-upload" accept="image/*">
+</div>
+<div class="form-group"><label>背景颜色</label>
+<div class="icon-picker" id="tbg-picker"></div></div>
+<div class="form-group"><label>背景图片链接</label>
+<input type="url" id="tbg-url" value="${esc(currentBook.bgImage||'')}"></div>
+<div class="form-group"><label style="margin-top:4px"><input type="checkbox" id="tbg-clear"> 清除背景，跟主页一样</label></div>
+<div class="modal-actions"><button class="btn btn-secondary" id="thread-set-cancel">取消</button><button class="btn btn-primary" id="thread-set-save">保存</button></div>`;
   overlay.classList.add('show');
+
+  // 图标选择
+  let chosenIcon=currentBook.icon||'';
+  let chosenIconImg=currentBook.iconImg||'';
+  document.getElementById('book-icon-picker').querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{
+    chosenIcon=el.dataset.v;chosenIconImg='';document.getElementById('book-icon-url').value='';
+    document.getElementById('book-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  }));
+  document.getElementById('book-icon-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){chosenIconImg=u;chosenIcon='';document.getElementById('book-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'))}});
+  document.getElementById('book-icon-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{chosenIconImg=ev.target.result;chosenIcon='';document.getElementById('book-icon-url').value='';document.getElementById('book-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'))};r.readAsDataURL(f)});
+
+  // 背景色选择
   const picker=document.getElementById('tbg-picker');
   picker.innerHTML=bgColors.map(c=>`<div class="icon-option ${currentBook.bgColor===c?'selected':''}" data-v="${c}" style="background:${c};border:1px solid #e0d8d0"></div>`).join('');
-  let chosen=currentBook.bgColor||'';
-  picker.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{chosen=el.dataset.v;picker.querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');document.getElementById('tbg-url').value=''}));
-  document.getElementById('tbg-save').addEventListener('click',()=>{
+  let chosenBg=currentBook.bgColor||'';
+  picker.querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{chosenBg=el.dataset.v;picker.querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');document.getElementById('tbg-url').value=''}));
+
+  document.getElementById('thread-set-cancel').addEventListener('click',()=>overlay.classList.remove('show'));
+  document.getElementById('thread-set-save').addEventListener('click',()=>{
+    // 保存图标
+    currentBook.icon=chosenIcon||currentBook.icon;
+    currentBook.iconImg=chosenIconImg;
+    // 保存背景
     if(document.getElementById('tbg-clear').checked){currentBook.bgImage='';currentBook.bgColor=''}
-    else{const url=document.getElementById('tbg-url').value.trim();if(url){currentBook.bgImage=url;currentBook.bgColor=''}else if(chosen){currentBook.bgColor=chosen;currentBook.bgImage=''}}
+    else{const url=document.getElementById('tbg-url').value.trim();if(url){currentBook.bgImage=url;currentBook.bgColor=''}else if(chosenBg){currentBook.bgColor=chosenBg;currentBook.bgImage=''}}
     save();applyThreadBg();overlay.classList.remove('show');
   });
 });
@@ -383,19 +524,39 @@ function sendReply(){
   setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),50);
 }
 
-// 新建
+// 新建帖子（带独立图标选择）
 document.getElementById('add-btn').addEventListener('click',()=>{
   const overlay=document.getElementById('modal-overlay');const modal=document.getElementById('modal');
-  modal.innerHTML=`<h3>开一个新帖</h3><div class="form-group"><label>标题</label><input type="text" id="f-title" placeholder="在读什么"></div><div class="form-group"><label>开头想说的（选填）</label><textarea id="f-content" placeholder="比如为什么开始读这本"></textarea></div><div class="modal-actions"><button class="btn btn-secondary" onclick="document.getElementById('modal-overlay').classList.remove('show')">算了</button><button class="btn btn-primary" id="create-btn">发帖</button></div>`;
+  const defaultIcon=data.settings.folderIcon||'📖';
+  const iconEmojis=folderEmojis.map(f=>`<div class="icon-option ${f===defaultIcon?'selected':''}" data-v="${f}">${f}</div>`).join('');
+  modal.innerHTML=`<h3>开一个新帖</h3>
+<div class="form-group"><label>标题</label><input type="text" id="f-title" placeholder="在读什么"></div>
+<div class="form-group"><label>选个图标</label><div class="icon-picker" id="new-icon-picker">${iconEmojis}</div>
+<div class="or-divider">或贴图片链接</div>
+<input type="url" id="new-icon-url" placeholder="https://...">
+<div class="or-divider">或上传</div>
+<input type="file" id="new-icon-upload" accept="image/*">
+</div>
+<div class="form-group"><label>开头想说的（选填）</label><textarea id="f-content" placeholder="比如为什么开始读这本"></textarea></div>
+<div class="modal-actions"><button class="btn btn-secondary" id="create-cancel">算了</button><button class="btn btn-primary" id="create-btn">发帖</button></div>`;
   overlay.classList.add('show');
-  setTimeout(()=>{document.getElementById('f-title').focus();document.getElementById('create-btn').addEventListener('click',createBook)},100);
+
+  let newIcon=defaultIcon,newIconImg=data.settings.folderImg||'';
+  document.getElementById('new-icon-picker').querySelectorAll('.icon-option').forEach(el=>el.addEventListener('click',()=>{
+    newIcon=el.dataset.v;newIconImg='';document.getElementById('new-icon-url').value='';
+    document.getElementById('new-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  }));
+  document.getElementById('new-icon-url').addEventListener('change',e=>{const u=e.target.value.trim();if(u){newIconImg=u;newIcon='';document.getElementById('new-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'))}});
+  document.getElementById('new-icon-upload').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{newIconImg=ev.target.result;newIcon='';document.getElementById('new-icon-url').value='';document.getElementById('new-icon-picker').querySelectorAll('.icon-option').forEach(x=>x.classList.remove('selected'))};r.readAsDataURL(f)});
+
+  document.getElementById('create-cancel').addEventListener('click',()=>overlay.classList.remove('show'));
+  setTimeout(()=>{document.getElementById('f-title').focus();document.getElementById('create-btn').addEventListener('click',()=>{
+    const title=document.getElementById('f-title').value.trim();if(!title)return;
+    const content=document.getElementById('f-content').value.trim();
+    data.books.unshift({id:'b_'+Date.now(),title,opContent:content||'',created:new Date().toISOString(),replies:[],archived:false,colorIdx:Math.floor(Math.random()*6),bgImage:'',bgColor:'',icon:newIcon||defaultIcon,iconImg:newIconImg});
+    save();overlay.classList.remove('show');openThread(data.books[0].id);
+  })},100);
 });
-function createBook(){
-  const title=document.getElementById('f-title').value.trim();if(!title)return;
-  const content=document.getElementById('f-content').value.trim();
-  data.books.unshift({id:'b_'+Date.now(),title,opContent:content||'',created:new Date().toISOString(),replies:[],archived:false,colorIdx:Math.floor(Math.random()*6),bgImage:'',bgColor:''});
-  save();document.getElementById('modal-overlay').classList.remove('show');openThread(data.books[0].id);
-}
 
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&document.getElementById('modal-overlay').classList.contains('show')){const btn=document.getElementById('create-btn');if(btn&&document.activeElement.tagName!=='TEXTAREA')btn.click()}
@@ -406,7 +567,23 @@ document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.targe
 function esc(str){const d=document.createElement('div');d.textContent=str;return d.innerHTML}
 function formatFull(iso){const d=new Date(iso);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 
-load();applySettings();renderShelf();
+// 启动
+async function init(){
+  await openDB();
+  const stored=await dbLoad();
+  if(stored){
+    data=stored;
+    // 确保旧数据兼容
+    data.books.forEach(b=>{
+      if(b.icon===undefined)b.icon=data.settings.folderIcon||'📖';
+      if(b.iconImg===undefined)b.iconImg=data.settings.folderImg||'';
+    });
+  }else{
+    migrateFromLocalStorage();
+  }
+  applySettings();renderShelf();
+}
+init();
 </script>
 </body>
 </html>
